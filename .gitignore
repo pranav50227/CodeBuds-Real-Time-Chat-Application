@@ -13,3 +13,24 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Secrets
+/secrets.properties
+/google-services.json
+app/google-services.json
+
+# Gradle
+.gradle/
+
+# Log files
+*.log
+
+# Android Studio
+*.iws
+.idea/
+*.ipr
+*.iml
+
+# OS generated files
+ehthumbs.db
+Thumbs.db
