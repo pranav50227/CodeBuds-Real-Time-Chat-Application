@@ -70,14 +70,24 @@ class ChatRepository(
 
         // 3. Sync to Firebase Firestore
         try {
+            // Update the message
             firestore.collection("chats")
                 .document(message.chatId)
                 .collection("messages")
                 .document(message.id)
                 .set(message)
                 .await()
+
+            // Update the parent chat document with latest info
+            firestore.collection("chats")
+                .document(message.chatId)
+                .update(
+                    "lastMessage", message.content,
+                    "timestamp", message.timestamp
+                ).await()
+                
         } catch (e: Exception) {
-            // Handle error - in production you'd mark as 'FAILED' and allow retry
+            android.util.Log.e("ChatRepository", "Error sending message: ${e.message}")
         }
     }
 

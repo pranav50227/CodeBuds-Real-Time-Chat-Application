@@ -15,6 +15,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import coil.compose.AsyncImage
 
+import androidx.compose.ui.Alignment
+import com.app.chatapp.core.utils.Resource
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PostsScreen(
@@ -22,24 +25,47 @@ fun PostsScreen(
     onCreatePostClick: () -> Unit
 ) {
     val posts by viewModel.posts.collectAsState()
+    val refreshState by viewModel.refreshState.collectAsState()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(refreshState) {
+        if (refreshState is Resource.Error) {
+            snackbarHostState.showSnackbar(refreshState.message ?: "Failed to refresh posts")
+        }
+    }
 
     Scaffold(
-        topBar = {
-            TopAppBar(title = { Text("Feed") })
-        },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             FloatingActionButton(onClick = onCreatePostClick) {
                 Icon(Icons.Default.Add, contentDescription = "Create Post")
             }
         }
     ) { padding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-        ) {
-            items(posts) { post ->
-                PostItem(post = post)
+        Column(modifier = Modifier.padding(padding)) {
+            Text(
+                text = "Posts",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            )
+            
+            if (refreshState is Resource.Loading && posts.isEmpty()) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+            } else if (posts.isEmpty()) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("No posts found")
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    items(posts) { post ->
+                        PostItem(post = post)
+                    }
+                }
             }
         }
     }

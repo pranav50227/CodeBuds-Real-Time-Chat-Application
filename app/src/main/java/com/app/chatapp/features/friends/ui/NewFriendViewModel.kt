@@ -3,6 +3,7 @@ package com.app.chatapp.features.friends.ui
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.ViewModelProvider
 import com.app.chatapp.data.repository.QueryRepository
 import com.app.chatapp.domain.model.QueryBud
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -42,14 +43,18 @@ class NewFriendViewModel(
 
     fun refreshQueries() {
         viewModelScope.launch {
-            queryRepository.refreshQueries()
+            _uiState.value = NewFriendUiState.Loading
+            val result = queryRepository.refreshQueries()
+            if (result is com.app.chatapp.core.utils.Resource.Error) {
+                _uiState.value = NewFriendUiState.Error(result.message ?: "Unknown error")
+            }
         }
     }
 
     fun sendQuery(text: String, imageUri: Uri? = null, tags: List<String> = emptyList(), onResult: (Boolean) -> Unit) {
         viewModelScope.launch {
-            // In a real app, upload imageUri to Firebase Storage first
-            val imageUrl = imageUri?.toString() 
+            // Image storage is disabled as per user request (avoiding paid plans)
+            val imageUrl = null
             val success = queryRepository.sendQuery(text, imageUrl, tags)
             onResult(success)
         }
@@ -62,5 +67,17 @@ class NewFriendViewModel(
                 onNavigateToChat(chatId)
             }
         }
+    }
+}
+
+class NewFriendViewModelFactory(
+    private val queryRepository: QueryRepository
+) : ViewModelProvider.Factory {
+    override fun <T : ViewModel> create(modelClass: Class<T>): T {
+        if (modelClass.isAssignableFrom(NewFriendViewModel::class.java)) {
+            @Suppress("UNCHECKED_CAST")
+            return NewFriendViewModel(queryRepository) as T
+        }
+        throw IllegalArgumentException("Unknown ViewModel class")
     }
 }

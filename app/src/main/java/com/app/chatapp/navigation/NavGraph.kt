@@ -9,10 +9,14 @@ import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.app.chatapp.core.database.ChatDatabase
 import com.app.chatapp.core.database.PreferenceManager
 import com.app.chatapp.data.repository.AuthRepositoryImpl
+import com.app.chatapp.data.repository.ChatRepository
 import com.app.chatapp.features.auth.ui.*
 import com.app.chatapp.features.chatroom.ui.ChatRoomScreen
+import com.app.chatapp.features.chatroom.ui.ChatRoomViewModel
+import com.app.chatapp.features.chatroom.ui.ChatRoomViewModelFactory
 import com.app.chatapp.features.chatlist.ui.ArchivedScreen
 import com.app.chatapp.features.main.MainScreen
 
@@ -84,9 +88,17 @@ fun NavGraph(navController: NavHostController) {
             route = Screen.ChatRoom.route,
             arguments = listOf(navArgument("chatId") { type = NavType.StringType })
         ) { backStackEntry ->
-            val chatId = backStackEntry.arguments?.getString("chatId")
+            val chatId = backStackEntry.arguments?.getString("chatId") ?: ""
+            val context = LocalContext.current
+            val database = ChatDatabase.getDatabase(context)
+            val preferenceManager = PreferenceManager(context)
+            val repository = ChatRepository(database.chatDao(), database.messageDao(), preferenceManager)
+            val viewModel: ChatRoomViewModel = viewModel(
+                factory = ChatRoomViewModelFactory(repository, chatId)
+            )
             ChatRoomScreen(
                 chatId = chatId,
+                viewModel = viewModel,
                 onBackClick = { navController.popBackStack() }
             )
         }

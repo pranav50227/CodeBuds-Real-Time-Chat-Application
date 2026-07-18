@@ -3,6 +3,7 @@ package com.app.chatapp.features.chatroom.ui
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.ViewModelProvider
 import com.app.chatapp.data.repository.ChatRepository
 import com.app.chatapp.domain.model.Message
 import com.app.chatapp.domain.model.MessageStatus
@@ -49,10 +50,23 @@ class ChatRoomViewModel(
             timestamp = System.currentTimeMillis(),
             status = MessageStatus.SENT,
             isFromMe = true,
-            imageUrl = imageUri?.toString() // Simplified for now, should upload to storage first
+            imageUrl = null // Image storage disabled to avoid paid plans
         )
         viewModelScope.launch {
             repository.sendMessage(newMessage)
         }
+    }
+}
+
+class ChatRoomViewModelFactory(
+    private val repository: ChatRepository,
+    private val chatId: String
+) : ViewModelProvider.Factory {
+    override fun <T : ViewModel> create(modelClass: Class<T>): T {
+        if (modelClass.isAssignableFrom(ChatRoomViewModel::class.java)) {
+            @Suppress("UNCHECKED_CAST")
+            return ChatRoomViewModel(repository, chatId) as T
+        }
+        throw IllegalArgumentException("Unknown ViewModel class")
     }
 }

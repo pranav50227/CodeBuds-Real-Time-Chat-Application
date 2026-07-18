@@ -30,126 +30,127 @@ fun ChatListScreen(
     val tabs = listOf("Chats", "Queries", "Resolved")
 
     Scaffold(
-        topBar = {
-            Column {
-                TopAppBar(
-                    title = { Text("Messages", fontWeight = FontWeight.Bold) },
-                    actions = {
-                        IconButton(onClick = onSearchClick) {
-                            Icon(Icons.Default.Search, contentDescription = "Search")
-                        }
-                        Box {
-                            IconButton(onClick = { profileMenuExpanded = true }) {
-                                UserIcon(
-                                    imageUrl = SampleData.currentUser.profileImageUrl,
-                                    size = 32
-                                )
-                            }
-                            ProfileDropdownMenu(
-                                expanded = profileMenuExpanded,
-                                onDismiss = { profileMenuExpanded = false }
+    ) { padding ->
+        Column(modifier = Modifier.padding(padding)) {
+            // Re-adding the Search and Profile action buttons in a custom row since TopAppBar is gone
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text("Messages", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Row {
+                    IconButton(onClick = onSearchClick) {
+                        Icon(Icons.Default.Search, contentDescription = "Search")
+                    }
+                    Box {
+                        IconButton(onClick = { profileMenuExpanded = true }) {
+                            UserIcon(
+                                imageUrl = SampleData.currentUser.profileImageUrl,
+                                size = 32
                             )
                         }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        titleContentColor = MaterialTheme.colorScheme.onSurface
-                    )
-                )
-                SecondaryTabRow(
-                    selectedTabIndex = selectedTabIndex,
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    divider = { HorizontalDivider(thickness = 0.5.dp) }
-                ) {
-                    tabs.forEachIndexed { index, title ->
-                        Tab(
-                            selected = selectedTabIndex == index,
-                            onClick = { selectedTabIndex = index },
-                            text = {
-                                Text(
-                                    text = title,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = if (selectedTabIndex == index) FontWeight.Bold else FontWeight.Medium
-                                )
-                            }
+                        ProfileDropdownMenu(
+                            expanded = profileMenuExpanded,
+                            onDismiss = { profileMenuExpanded = false }
                         )
                     }
                 }
             }
-        }
-    ) { padding ->
-        when (val state = uiState) {
-            is ChatListUiState.Loading -> {
-                Box(modifier = Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
-                }
-            }
-            is ChatListUiState.Error -> {
-                Box(modifier = Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(text = state.message, color = MaterialTheme.colorScheme.error)
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Button(onClick = { /* retry logic could go here */ }) {
-                            Text("Retry")
-                        }
-                    }
-                }
-            }
-            is ChatListUiState.Success -> {
-                val allChats = state.chats
-                val normalChats = allChats.filter { !it.isQuery && !it.isArchived }
-                val activeQueries = allChats.filter { it.isQuery && it.isOutgoing }
-                val resolvedQueries = allChats.filter { it.isQuery && !it.isOutgoing && it.messageCount > 1 }
-                
-                val displayChats = when (selectedTabIndex) {
-                    0 -> normalChats
-                    1 -> activeQueries
-                    2 -> resolvedQueries
-                    else -> normalChats
-                }
 
-                if (displayChats.isEmpty()) {
-                    Box(modifier = Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                        Text("No messages found", style = MaterialTheme.typography.bodyLarge)
-                    }
-                } else {
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(padding)
-                    ) {
-                        item {
-                            val headerTitle = when (selectedTabIndex) {
-                                0 -> "Chats"
-                                1 -> "Active Queries"
-                                2 -> "Resolved Queries"
-                                else -> ""
-                            }
+            SecondaryTabRow(
+                selectedTabIndex = selectedTabIndex,
+                containerColor = MaterialTheme.colorScheme.surface,
+                divider = { HorizontalDivider(thickness = 0.5.dp) }
+            ) {
+                tabs.forEachIndexed { index, title ->
+                    Tab(
+                        selected = selectedTabIndex == index,
+                        onClick = { selectedTabIndex = index },
+                        text = {
                             Text(
-                                text = headerTitle,
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                                text = title,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = if (selectedTabIndex == index) FontWeight.Bold else FontWeight.Medium
                             )
                         }
+                    )
+                }
+            }
 
-                        if (selectedTabIndex == 0) {
-                            item {
-                                ArchivedEntry(onClick = onArchivedClick, chats = allChats)
+            when (val state = uiState) {
+                is ChatListUiState.Loading -> {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator()
+                    }
+                }
+                is ChatListUiState.Error -> {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(text = state.message, color = MaterialTheme.colorScheme.error)
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Button(onClick = { /* retry logic could go here */ }) {
+                                Text("Retry")
                             }
                         }
-                        
-                        items(displayChats) { chat ->
-                            ChatItem(
-                                chat = chat,
-                                onClick = { onChatClick(chat) }
-                            )
-                            HorizontalDivider(
-                                modifier = Modifier.padding(start = 84.dp),
-                                thickness = 0.5.dp,
-                                color = MaterialTheme.colorScheme.outlineVariant
-                            )
+                    }
+                }
+                is ChatListUiState.Success -> {
+                    val allChats = state.chats
+                    val normalChats = allChats.filter { !it.isQuery && !it.isArchived }
+                    val activeQueries = allChats.filter { it.isQuery && it.isOutgoing }
+                    val resolvedQueries = allChats.filter { it.isQuery && !it.isOutgoing && it.messageCount > 1 }
+                    
+                    val displayChats = when (selectedTabIndex) {
+                        0 -> normalChats
+                        1 -> activeQueries
+                        2 -> resolvedQueries
+                        else -> normalChats
+                    }
+
+                    if (displayChats.isEmpty()) {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("No messages found", style = MaterialTheme.typography.bodyLarge)
+                        }
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            item {
+                                val headerTitle = when (selectedTabIndex) {
+                                    0 -> "Chats"
+                                    1 -> "Active Queries"
+                                    2 -> "Resolved Queries"
+                                    else -> ""
+                                }
+                                Text(
+                                    text = headerTitle,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                                )
+                            }
+
+                            if (selectedTabIndex == 0) {
+                                item {
+                                    ArchivedEntry(onClick = onArchivedClick, chats = allChats)
+                                }
+                            }
+                            
+                            items(displayChats) { chat ->
+                                ChatItem(
+                                    chat = chat,
+                                    onClick = { onChatClick(chat) }
+                                )
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(start = 84.dp),
+                                    thickness = 0.5.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant
+                                )
+                            }
                         }
                     }
                 }

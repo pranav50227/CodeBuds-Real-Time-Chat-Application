@@ -39,6 +39,19 @@ class AuthViewModel(private val repository: AuthRepository) : ViewModel() {
         }
     }
 
+    fun googleSignIn(idToken: String, onResult: (Boolean, String?) -> Unit) {
+        viewModelScope.launch {
+            _loading.value = true
+            val result = repository.googleSignIn(idToken)
+            _loading.value = false
+            when (result) {
+                is Resource.Success -> onResult(true, null)
+                is Resource.Error -> onResult(false, result.message)
+                else -> {}
+            }
+        }
+    }
+
     fun saveInterests(interests: List<String>, onResult: () -> Unit) {
         viewModelScope.launch {
             _loading.value = true

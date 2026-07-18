@@ -15,18 +15,63 @@ import com.app.chatapp.core.designsystem.ChatAppTheme
 import com.app.chatapp.core.designsystem.components.GoogleSignInButton
 import androidx.compose.ui.platform.LocalContext
 import com.app.chatapp.core.database.PreferenceManager
+import com.app.chatapp.data.repository.AuthRepositoryImpl
+import com.google.android.gms.auth.api.signin.GoogleSignIn
+import com.google.android.gms.auth.api.signin.GoogleSignInOptions
+import com.google.android.gms.common.api.ApiException
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 
 @Composable
 fun LoginScreen(
     onLoginClick: () -> Unit = {},
     onSignUpClick: () -> Unit = {},
-    onGoogleSignInClick: () -> Unit = {},
+    onGoogleSignInClick: () -> Unit = {}, // Not used anymore as we handle it internally now
     viewModel: AuthViewModel = viewModel(
-        factory = AuthViewModelFactory(PreferenceManager(LocalContext.current))
+        factory = AuthViewModelFactory(
+            AuthRepositoryImpl(
+                LocalContext.current,
+                PreferenceManager(LocalContext.current)
+            )
+        )
     )
 ) {
     val context = LocalContext.current
     var isLoading by remember { mutableStateOf(false) }
+
+    // Google Sign In configuration
+    val gso = remember {
+        GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+            .requestIdToken("622664773947-5uo27ckpmejidao0rbflschbolnqeool.apps.googleusercontent.com")
+            .requestEmail()
+            .build()
+    }
+    val googleSignInClient = remember { com.google.android.gms.auth.api.signin.GoogleSignIn.getClient(context, gso) }
+
+    val launcher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult(),
+        onResult = { result ->
+            val task = com.google.android.gms.auth.api.signin.GoogleSignIn.getSignedInAccountFromIntent(result.data)
+            try {
+                val account = task.getResult(ApiException::class.java)
+                val idToken = account?.idToken
+                if (idToken != null) {
+                    isLoading = true
+                    viewModel.googleSignIn(idToken) { success, error ->
+                        isLoading = false
+                        if (success) {
+                            onLoginClick()
+                        } else {
+                            android.widget.Toast.makeText(context, error ?: "Google Sign In failed", android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
+            } catch (e: ApiException) {
+                android.util.Log.e("LoginScreen", "Google sign in failed", e)
+                android.widget.Toast.makeText(context, "Google Sign In failed: ${e.message}", android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+    )
 
     LoginContent(
         isLoading = isLoading,
@@ -42,7 +87,9 @@ fun LoginScreen(
             }
         },
         onSignUpClick = onSignUpClick,
-        onGoogleSignInClick = onGoogleSignInClick
+        onGoogleSignInClick = {
+            launcher.launch(googleSignInClient.signInIntent)
+        }
     )
 }
 

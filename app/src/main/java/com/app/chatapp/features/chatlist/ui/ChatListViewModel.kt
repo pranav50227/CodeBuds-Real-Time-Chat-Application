@@ -2,6 +2,7 @@ package com.app.chatapp.features.chatlist.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.ViewModelProvider
 import com.app.chatapp.core.utils.Resource
 import com.app.chatapp.data.repository.ChatRepository
 import com.app.chatapp.domain.model.Chat
@@ -49,6 +50,18 @@ class ChatListViewModel(
                 // Handle error
             }
         }
+    }
+}
+
+class ChatListViewModelFactory(
+    private val repository: ChatRepository
+) : ViewModelProvider.Factory {
+    override fun <T : ViewModel> create(modelClass: Class<T>): T {
+        if (modelClass.isAssignableFrom(ChatListViewModel::class.java)) {
+            @Suppress("UNCHECKED_CAST")
+            return ChatListViewModel(repository) as T
+        }
+        throw IllegalArgumentException("Unknown ViewModel class")
     }
 }
 

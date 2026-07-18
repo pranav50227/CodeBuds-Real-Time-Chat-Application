@@ -7,6 +7,7 @@ import com.app.chatapp.core.utils.Resource
 import com.app.chatapp.domain.model.User
 import com.app.chatapp.domain.repository.AuthRepository
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.firstOrNull
@@ -26,27 +27,91 @@ class AuthRepositoryImpl(
             return Resource.Error("No internet connection")
         }
         return try {
+            android.util.Log.d("AuthRepositoryImpl", "Step 1: Attempting login for $email")
             val result = auth.signInWithEmailAndPassword(email, password).await()
             val firebaseUser = result.user
+            
             if (firebaseUser != null) {
-                val userDoc = firestore.collection("users").document(firebaseUser.uid).get().await()
-                val name = userDoc.getString("name") ?: firebaseUser.displayName ?: email.substringBefore("@")
+                android.util.Log.d("AuthRepositoryImpl", "Step 2: Auth successful, fetching Firestore doc for ${firebaseUser.uid}")
+                
+                // Use a local variable to store name in case Firestore fails
+                var name = firebaseUser.displayName ?: email.substringBefore("@")
+                
+                try {
+                    // Try to get user data but don't hang forever if Firestore is acting up
+                    val userDoc = firestore.collection("users").document(firebaseUser.uid).get().await()
+                    if (userDoc.exists()) {
+                        name = userDoc.getString("name") ?: name
+                        android.util.Log.d("AuthRepositoryImpl", "Step 3: Firestore doc found, name: $name")
+                    }
+                } catch (e: Exception) {
+                    android.util.Log.e("AuthRepositoryImpl", "Firestore fetch failed, continuing with default name", e)
+                }
                 
                 val tokenResult = firebaseUser.getIdToken(true).await()
-                val authToken = tokenResult.token
-                // Firebase Auth handles refresh tokens internally, but we'll store the ID token
-                
                 preferenceManager.saveUser(
                     id = firebaseUser.uid,
                     name = name,
                     email = email,
-                    authToken = authToken
+                    authToken = tokenResult.token
                 )
                 Resource.Success(Unit)
             } else {
                 Resource.Error("Login failed: User null")
             }
         } catch (e: Exception) {
+            android.util.Log.e("AuthRepositoryImpl", "Login error: ${e.message}", e)
+            Resource.Error(e.localizedMessage ?: "An unknown error occurred")
+        }
+    }
+
+    override suspend fun googleSignIn(idToken: String): Resource<Unit> {
+        if (!NetworkUtils.isNetworkAvailable(context)) {
+            return Resource.Error("No internet connection")
+        }
+        return try {
+            android.util.Log.d("AuthRepositoryImpl", "Step 1: Google Sign In with token")
+            val credential = GoogleAuthProvider.getCredential(idToken, null)
+            val result = auth.signInWithCredential(credential).await()
+            val firebaseUser = result.user
+            
+            if (firebaseUser != null) {
+                android.util.Log.d("AuthRepositoryImpl", "Step 2: Google Auth successful, checking Firestore")
+                val name = firebaseUser.displayName ?: "User"
+                val email = firebaseUser.email ?: ""
+                
+                try {
+                    val userDoc = firestore.collection("users").document(firebaseUser.uid).get().await()
+                    if (!userDoc.exists()) {
+                        android.util.Log.d("AuthRepositoryImpl", "Step 3: Creating new user in Firestore")
+                        val user = User(
+                            id = firebaseUser.uid,
+                            name = name,
+                            email = email,
+                            interests = emptyList()
+                        )
+                        firestore.collection("users").document(firebaseUser.uid).set(user).await()
+                    } else {
+                        android.util.Log.d("AuthRepositoryImpl", "Step 3: User already exists in Firestore")
+                    }
+                } catch (e: Exception) {
+                    android.util.Log.e("AuthRepositoryImpl", "Firestore check/create failed during Google Sign-In", e)
+                    // We continue anyway because the Auth was successful
+                }
+
+                val tokenResult = firebaseUser.getIdToken(true).await()
+                preferenceManager.saveUser(
+                    id = firebaseUser.uid,
+                    name = name,
+                    email = email,
+                    authToken = tokenResult.token
+                )
+                Resource.Success(Unit)
+            } else {
+                Resource.Error("Google Sign In failed: User null")
+            }
+        } catch (e: Exception) {
+            android.util.Log.e("AuthRepositoryImpl", "Google Sign In error: ${e.message}", e)
             Resource.Error(e.localizedMessage ?: "An unknown error occurred")
         }
     }
@@ -56,20 +121,29 @@ class AuthRepositoryImpl(
             return Resource.Error("No internet connection")
         }
         return try {
+            android.util.Log.d("AuthRepositoryImpl", "Step 1: Creating user $email")
             val result = auth.createUserWithEmailAndPassword(email, password).await()
             val firebaseUser = result.user
+            
             if (firebaseUser != null) {
-                val user = User(
-                    id = firebaseUser.uid,
-                    name = name,
-                    email = email,
-                    interests = emptyList()
-                )
-                
-                firestore.collection("users")
-                    .document(firebaseUser.uid)
-                    .set(user)
-                    .await()
+                android.util.Log.d("AuthRepositoryImpl", "Step 2: Auth created, saving to Firestore")
+                try {
+                    val user = User(
+                        id = firebaseUser.uid,
+                        name = name,
+                        email = email,
+                        interests = emptyList()
+                    )
+                    
+                    firestore.collection("users")
+                        .document(firebaseUser.uid)
+                        .set(user)
+                        .await()
+                    android.util.Log.d("AuthRepositoryImpl", "Step 3: Firestore save successful")
+                } catch (e: Exception) {
+                    android.util.Log.e("AuthRepositoryImpl", "Firestore save failed during SignUp", e)
+                    // Even if firestore fails, the account is created in Auth
+                }
 
                 val tokenResult = firebaseUser.getIdToken(true).await()
                 
@@ -84,6 +158,7 @@ class AuthRepositoryImpl(
                 Resource.Error("Sign up failed: User null")
             }
         } catch (e: Exception) {
+            android.util.Log.e("AuthRepositoryImpl", "SignUp error: ${e.message}", e)
             Resource.Error(e.localizedMessage ?: "An unknown error occurred")
         }
     }
@@ -109,6 +184,7 @@ class AuthRepositoryImpl(
             }
             Resource.Success(Unit)
         } catch (e: Exception) {
+            android.util.Log.e("AuthRepositoryImpl", "Login error: ${e.message}", e)
             Resource.Error(e.localizedMessage ?: "An unknown error occurred")
         }
     }

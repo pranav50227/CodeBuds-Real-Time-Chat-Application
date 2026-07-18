@@ -14,10 +14,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import androidx.compose.ui.text.font.FontWeight
 import com.app.chatapp.domain.model.Notification
 import com.app.chatapp.domain.model.NotificationType
 import java.text.SimpleDateFormat
 import java.util.*
+
+import com.app.chatapp.core.utils.Resource
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -26,42 +29,52 @@ fun NotificationScreen(
     onBackClick: () -> Unit
 ) {
     val notifications by viewModel.notifications.collectAsState()
+    val refreshState by viewModel.refreshState.collectAsState()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(refreshState) {
+        if (refreshState is Resource.Error) {
+            snackbarHostState.showSnackbar(refreshState.message ?: "Failed to refresh notifications")
+        }
+    }
 
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Notifications") },
-                navigationIcon = {
-                    IconButton(onClick = onBackClick) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                }
-            )
-        }
+        snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { padding ->
-        if (notifications.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                Text("No notifications yet")
-            }
-        } else {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding)
-            ) {
-                items(notifications) { notification ->
-                    NotificationItem(
-                        notification = notification,
-                        onFollowBackClick = {
-                            viewModel.followBack(
-                                notification.fromUserId,
-                                notification.fromUserName,
-                                notification.fromUserImageUrl,
-                                notification.id
-                            )
-                        }
-                    )
-                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+        Column(modifier = Modifier.padding(padding)) {
+            Text(
+                text = "Notifications",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            )
+
+            if (refreshState is Resource.Loading && notifications.isEmpty()) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+            } else if (notifications.isEmpty()) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("No notifications yet")
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    items(notifications) { notification ->
+                        NotificationItem(
+                            notification = notification,
+                            onFollowBackClick = {
+                                viewModel.followBack(
+                                    notification.fromUserId,
+                                    notification.fromUserName,
+                                    notification.fromUserImageUrl,
+                                    notification.id
+                                )
+                            }
+                        )
+                        HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                    }
                 }
             }
         }

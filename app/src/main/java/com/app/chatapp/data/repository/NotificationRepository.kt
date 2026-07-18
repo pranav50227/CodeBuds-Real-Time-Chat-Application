@@ -33,9 +33,9 @@ class NotificationRepository(
         entities.map { it.toDomain() }
     }
 
-    suspend fun refreshNotifications() {
-        try {
-            val userId = preferenceManager.userId.firstOrNull() ?: return
+    suspend fun refreshNotifications(): com.app.chatapp.core.utils.Resource<Unit> {
+        return try {
+            val userId = preferenceManager.userId.firstOrNull() ?: return com.app.chatapp.core.utils.Resource.Error("User not logged in")
             val snapshot = firestore.collection("users").document(userId)
                 .collection("notifications")
                 .orderBy("timestamp", Query.Direction.DESCENDING)
@@ -57,8 +57,10 @@ class NotificationRepository(
             if (entities.isNotEmpty()) {
                 notificationDao.insertNotifications(entities)
             }
+            com.app.chatapp.core.utils.Resource.Success(Unit)
         } catch (e: Exception) {
-            e.printStackTrace()
+            android.util.Log.e("NotificationRepository", "Error refreshing notifications: ${e.message}", e)
+            com.app.chatapp.core.utils.Resource.Error(e.localizedMessage ?: "Unknown error")
         }
     }
 

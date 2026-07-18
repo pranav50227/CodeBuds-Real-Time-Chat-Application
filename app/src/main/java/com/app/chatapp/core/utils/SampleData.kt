@@ -22,9 +22,8 @@ object SampleData {
     val posts = listOf(
         Post(
             id = "1",
-            userId = "1",
-            userName = "Alice",
-            title = "Mastering Kotlin Coroutines",
+            authorId = "1",
+            authorName = "Alice",
             content = "Coroutines are a powerful feature in Kotlin for asynchronous programming. They allow you to write non-blocking code that looks like synchronous code.",
             imageUrl = "https://images.unsplash.com/photo-1517694712202-14dd9538aa97",
             likesCount = 42,
@@ -33,12 +32,10 @@ object SampleData {
         ),
         Post(
             id = "2",
-            userId = "2",
-            userName = "Bob",
-            title = "Jetpack Compose Tutorial",
+            authorId = "2",
+            authorName = "Bob",
             content = "Learn how to build modern UIs with Jetpack Compose. It's the future of Android development!",
-            youtubeUrl = "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
-            youtubeThumbnailUrl = "https://img.youtube.com/vi/dQw4w9WgXcQ/0.jpg",
+            imageUrl = "https://img.youtube.com/vi/dQw4w9WgXcQ/0.jpg",
             likesCount = 128,
             commentsCount = 12,
             timestamp = System.currentTimeMillis() - 7200000

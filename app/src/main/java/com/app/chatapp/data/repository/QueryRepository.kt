@@ -31,10 +31,10 @@ class QueryRepository(
         entities.map { it.toDomain() }
     }
 
-    suspend fun refreshQueries() {
-        try {
+    suspend fun refreshQueries(): com.app.chatapp.core.utils.Resource<Unit> {
+        return try {
             val interests = preferenceManager.userInterests.firstOrNull()?.toList() ?: emptyList()
-            val userId = preferenceManager.userId.firstOrNull() ?: return
+            val userId = preferenceManager.userId.firstOrNull() ?: return com.app.chatapp.core.utils.Resource.Error("User not logged in")
 
             val query = if (interests.isNotEmpty()) {
                 firestore.collection("queries")
@@ -65,8 +65,10 @@ class QueryRepository(
             if (queryEntities.isNotEmpty()) {
                 queryDao.insertQueries(queryEntities)
             }
+            com.app.chatapp.core.utils.Resource.Success(Unit)
         } catch (e: Exception) {
-            e.printStackTrace()
+            android.util.Log.e("QueryRepository", "Error refreshing queries: ${e.message}", e)
+            com.app.chatapp.core.utils.Resource.Error(e.localizedMessage ?: "Unknown error")
         }
     }
 
@@ -95,13 +97,15 @@ class QueryRepository(
     suspend fun replyToQuery(queryBud: QueryBud): String? {
         return try {
             val currentUserId = preferenceManager.userId.firstOrNull() ?: return null
+            val currentUserName = preferenceManager.userName.firstOrNull() ?: "User"
 
             val existingChat = chatDao.getChatByUsers(currentUserId, queryBud.authorId)
             val chatId = existingChat?.id ?: UUID.randomUUID().toString()
 
-            // Link query and chat
+            // 1. Link query and chat locally
             chatQueryLinkDao.insertLink(ChatQueryLinkEntity(chatId, queryBud.id))
 
+            // 2. Create the first message (the query content)
             val firstMessageId = "query_${queryBud.id}"
             val firstMessage = MessageEntity(
                 id = firstMessageId,
@@ -114,11 +118,31 @@ class QueryRepository(
                 imageUrl = queryBud.imageUrl
             )
             messageDao.insertMessage(firstMessage)
+
+            // 3. Create/Update Chat in Firestore so the other user sees it
+            val chatData = hashMapOf(
+                "id" to chatId,
+                "participants" to listOf(currentUserId, queryBud.authorId),
+                "participantNames" to mapOf(
+                    currentUserId to currentUserName,
+                    queryBud.authorId to queryBud.authorName
+                ),
+                "lastMessage" to queryBud.content,
+                "timestamp" to queryBud.timestamp,
+                "isGroup" to false
+            )
+            firestore.collection("chats").document(chatId).set(chatData).await()
             
+            // 4. Also upload the first message to Firestore
+            firestore.collection("chats").document(chatId)
+                .collection("messages").document(firstMessageId)
+                .set(firstMessage).await()
+
             queryDao.deleteQuery(queryBud.id)
 
             chatId
         } catch (e: Exception) {
+            android.util.Log.e("QueryRepository", "Error replying to query: ${e.message}")
             e.printStackTrace()
             null
         }

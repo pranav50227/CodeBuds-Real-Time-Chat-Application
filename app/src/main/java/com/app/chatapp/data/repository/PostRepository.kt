@@ -32,8 +32,8 @@ class PostRepository(
     /**
      * Fetches posts from Firestore based on user interests and syncs to Room.
      */
-    suspend fun refreshPosts() {
-        try {
+    suspend fun refreshPosts(): com.app.chatapp.core.utils.Resource<Unit> {
+        return try {
             val interests = preferenceManager.userInterests.firstOrNull()?.toList() ?: emptyList()
             
             val query = if (interests.isNotEmpty()) {
@@ -66,9 +66,10 @@ class PostRepository(
             if (postEntities.isNotEmpty()) {
                 postDao.insertPosts(postEntities)
             }
+            com.app.chatapp.core.utils.Resource.Success(Unit)
         } catch (e: Exception) {
-            // Log error or handle failure
-            e.printStackTrace()
+            android.util.Log.e("PostRepository", "Error refreshing posts: ${e.message}", e)
+            com.app.chatapp.core.utils.Resource.Error(e.localizedMessage ?: "Unknown error")
         }
     }
 
