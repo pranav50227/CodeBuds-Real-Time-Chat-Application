@@ -113,7 +113,8 @@ fun SignUpContent(
         Text(
             text = "Create Account",
             style = MaterialTheme.typography.headlineLarge,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface
         )
         Text(
             text = "Join our community today",
@@ -200,7 +201,10 @@ fun SignUpContent(
         Row(
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(text = "Already have an account?")
+            Text(
+                text = "Already have an account?",
+                color = MaterialTheme.colorScheme.onSurface
+            )
             TextButton(onClick = onLoginClick) {
                 Text(text = "Login", fontWeight = FontWeight.Bold)
             }

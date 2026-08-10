@@ -55,20 +55,27 @@ class ChatRepository(
         }
 
     suspend fun sendMessage(message: Message) {
-        // 1. Save to Local Room DB immediately
-        messageDao.insertMessage(message.toEntity())
+        android.util.Log.d("ChatRepository", "sendMessage: Sending message to chat ${message.chatId}")
         
-        // 2. Update local chat metadata for the list view
-        val chat = chatDao.getChatById(message.chatId)
-        chat?.let {
-            chatDao.updateChat(it.copy(
-                lastMessage = message.content,
-                timestamp = message.timestamp,
-                lastMessageStatus = message.status
-            ))
+        // 1. Save to Local Room DB immediately (Single Source of Truth)
+        try {
+            messageDao.insertMessage(message.toEntity())
+            
+            // 2. Update local chat metadata for the list view
+            val chat = chatDao.getChatById(message.chatId)
+            chat?.let {
+                chatDao.updateChat(it.copy(
+                    lastMessage = message.content,
+                    timestamp = message.timestamp,
+                    lastMessageStatus = message.status
+                ))
+            }
+            android.util.Log.d("ChatRepository", "sendMessage: Saved to local DB")
+        } catch (e: Exception) {
+            android.util.Log.e("ChatRepository", "sendMessage: Local DB update failed: ${e.message}")
         }
 
-        // 3. Sync to Firebase Firestore
+        // 3. Sync to Firebase Firestore (Loose Bound - Failure here doesn't break local state)
         try {
             // Update the message
             firestore.collection("chats")
@@ -85,9 +92,10 @@ class ChatRepository(
                     "lastMessage", message.content,
                     "timestamp", message.timestamp
                 ).await()
-                
+            android.util.Log.d("ChatRepository", "sendMessage: Successfully synced to Firestore")
         } catch (e: Exception) {
-            android.util.Log.e("ChatRepository", "Error sending message: ${e.message}")
+            android.util.Log.e("ChatRepository", "sendMessage: Firestore sync failed: ${e.message}. Message will be sent later or remains local.")
+            // Note: In a production app, we'd add a 'syncPending' flag here to retry later
         }
     }
 
@@ -96,42 +104,59 @@ class ChatRepository(
      * The UI stays reactive by observing Room, not Firestore directly.
      */
     fun startRealtimeSync(chatId: String): Flow<Unit> = callbackFlow {
+        android.util.Log.d("ChatRepository", "startRealtimeSync: Starting sync for $chatId")
         val listener = firestore.collection("chats")
             .document(chatId)
             .collection("messages")
             .orderBy("timestamp", Query.Direction.ASCENDING)
             .addSnapshotListener { snapshot, error ->
-                if (error != null) return@addSnapshotListener
+                if (error != null) {
+                    android.util.Log.e("ChatRepository", "startRealtimeSync: Snapshot listener error: ${error.message}")
+                    return@addSnapshotListener
+                }
                 
                 snapshot?.let { querySnapshot ->
+                    android.util.Log.d("ChatRepository", "startRealtimeSync: Received ${querySnapshot.size()} documents from Firestore")
                     val messages = querySnapshot.documents.mapNotNull { doc ->
-                        mapDocumentToMessage(doc.id, chatId, doc.data)
+                        try {
+                            mapDocumentToMessage(doc.id, chatId, doc.data)
+                        } catch (e: Exception) {
+                            android.util.Log.e("ChatRepository", "Error parsing message doc: ${doc.id}")
+                            null
+                        }
                     }
                     
                     // Sync incoming messages to Room
                     repositoryScope.launch {
-                        messages.forEach { msg ->
-                            messageDao.insertMessage(msg.toEntity())
-                        }
-                        
-                        // Also update the chat's last message if there's a new one
-                        if (messages.isNotEmpty()) {
-                            val lastMsg = messages.last()
-                            val chat = chatDao.getChatById(chatId)
-                            chat?.let {
-                                if (lastMsg.timestamp > it.timestamp) {
-                                    chatDao.updateChat(it.copy(
-                                        lastMessage = lastMsg.content,
-                                        timestamp = lastMsg.timestamp,
-                                        lastMessageStatus = lastMsg.status
-                                    ))
+                        try {
+                            messages.forEach { msg ->
+                                messageDao.insertMessage(msg.toEntity())
+                            }
+                            
+                            // Also update the chat's last message if there's a new one
+                            if (messages.isNotEmpty()) {
+                                val lastMsg = messages.last()
+                                val chat = chatDao.getChatById(chatId)
+                                chat?.let {
+                                    if (lastMsg.timestamp > it.timestamp) {
+                                        chatDao.updateChat(it.copy(
+                                            lastMessage = lastMsg.content,
+                                            timestamp = lastMsg.timestamp,
+                                            lastMessageStatus = lastMsg.status
+                                        ))
+                                    }
                                 }
                             }
+                        } catch (e: Exception) {
+                            android.util.Log.e("ChatRepository", "Error syncing messages to Room: ${e.message}")
                         }
                     }
                 }
             }
-        awaitClose { listener.remove() }
+        awaitClose { 
+            android.util.Log.d("ChatRepository", "startRealtimeSync: Closing sync for $chatId")
+            listener.remove() 
+        }
     }
 
     private fun mapDocumentToMessage(id: String, chatId: String, data: Map<String, Any>?): Message? {

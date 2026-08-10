@@ -33,8 +33,10 @@ class PostRepository(
      * Fetches posts from Firestore based on user interests and syncs to Room.
      */
     suspend fun refreshPosts(): com.app.chatapp.core.utils.Resource<Unit> {
+        android.util.Log.d("PostRepository", "refreshPosts: Starting refresh")
         return try {
             val interests = preferenceManager.userInterests.firstOrNull()?.toList() ?: emptyList()
+            android.util.Log.d("PostRepository", "refreshPosts: User interests: $interests")
             
             val query = if (interests.isNotEmpty()) {
                 firestore.collection("posts")
@@ -46,25 +48,33 @@ class PostRepository(
             }
 
             val snapshot = query.get().await()
+            android.util.Log.d("PostRepository", "refreshPosts: Received ${snapshot.size()} posts from Firestore")
+            
             val postEntities = snapshot.documents.mapNotNull { doc ->
-                val data = doc.data ?: return@mapNotNull null
-                PostEntity(
-                    id = doc.id,
-                    authorId = data["authorId"] as? String ?: "",
-                    authorName = data["authorName"] as? String ?: "",
-                    authorImageUrl = data["authorImageUrl"] as? String,
-                    content = data["content"] as? String ?: "",
-                    imageUrl = data["imageUrl"] as? String,
-                    tags = (data["tags"] as? List<*>)?.joinToString(",") ?: "",
-                    timestamp = data["timestamp"] as? Long ?: 0L,
-                    likesCount = (data["likesCount"] as? Long)?.toInt() ?: 0,
-                    commentsCount = (data["commentsCount"] as? Long)?.toInt() ?: 0
-                )
+                try {
+                    val data = doc.data ?: return@mapNotNull null
+                    PostEntity(
+                        id = doc.id,
+                        authorId = data["authorId"] as? String ?: "",
+                        authorName = data["authorName"] as? String ?: "",
+                        authorImageUrl = data["authorImageUrl"] as? String,
+                        content = data["content"] as? String ?: "",
+                        imageUrl = data["imageUrl"] as? String,
+                        tags = (data["tags"] as? List<*>)?.joinToString(",") ?: "",
+                        timestamp = data["timestamp"] as? Long ?: 0L,
+                        likesCount = (data["likesCount"] as? Long)?.toInt() ?: 0,
+                        commentsCount = (data["commentsCount"] as? Long)?.toInt() ?: 0
+                    )
+                } catch (e: Exception) {
+                    android.util.Log.e("PostRepository", "Error parsing post ${doc.id}: ${e.message}")
+                    null
+                }
             }
 
             postDao.deleteAllPosts()
             if (postEntities.isNotEmpty()) {
                 postDao.insertPosts(postEntities)
+                android.util.Log.d("PostRepository", "refreshPosts: Successfully synced ${postEntities.size} posts to Room")
             }
             com.app.chatapp.core.utils.Resource.Success(Unit)
         } catch (e: Exception) {
@@ -74,6 +84,7 @@ class PostRepository(
     }
 
     suspend fun createPost(content: String, imageUrl: String?, tags: List<String>): Boolean {
+        android.util.Log.d("PostRepository", "createPost: Creating post with content length ${content.length}")
         return try {
             val userId = preferenceManager.userId.firstOrNull() ?: ""
             val userName = preferenceManager.userName.firstOrNull() ?: "Anonymous"
@@ -92,11 +103,10 @@ class PostRepository(
                 "commentsCount" to 0
             )
 
-            val docRef = firestore.collection("posts").add(postMap).await()
-            
-            // Immediately sync to local DB for responsiveness
+            // Step 1: Save to local DB first for immediate UI update (Optimistic UI)
+            val tempId = java.util.UUID.randomUUID().toString()
             val newPostEntity = PostEntity(
-                id = docRef.id,
+                id = tempId,
                 authorId = userId,
                 authorName = userName,
                 authorImageUrl = authorImageUrl,
@@ -108,9 +118,24 @@ class PostRepository(
                 commentsCount = 0
             )
             postDao.insertPosts(listOf(newPostEntity))
+            android.util.Log.d("PostRepository", "createPost: Saved to local DB (Optimistic)")
+
+            // Step 2: Push to Firestore
+            try {
+                val docRef = firestore.collection("posts").add(postMap).await()
+                android.util.Log.d("PostRepository", "createPost: Successfully pushed to Firestore with ID: ${docRef.id}")
+                
+                // Update the local entry with the real Firestore ID
+                postDao.deletePostById(tempId)
+                postDao.insertPosts(listOf(newPostEntity.copy(id = docRef.id)))
+            } catch (e: Exception) {
+                android.util.Log.e("PostRepository", "Firestore push failed, post remains local-only for now", e)
+                // We return true because it's at least in the local DB
+            }
+            
             true
         } catch (e: Exception) {
-            e.printStackTrace()
+            android.util.Log.e("PostRepository", "createPost: Critical failure: ${e.message}", e)
             false
         }
     }

@@ -63,28 +63,28 @@ fun InterestsScreen(
     var customInterest by remember { mutableStateOf("") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
-    // Animated background gradient colors (Yellow tones removed)
+    // Animated background gradient colors using Theme colors for resilience
     val infiniteTransition = rememberInfiniteTransition(label = "background")
     
     val color1 by infiniteTransition.animateColor(
-        initialValue = Color(0xFFE1F5FE), // Light Blue
-        targetValue = Color(0xFFF3E5F5), // Lavender
+        initialValue = MaterialTheme.colorScheme.surface,
+        targetValue = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f),
         animationSpec = infiniteRepeatable(
             animation = tween<Color>(4000, easing = LinearEasing),
             repeatMode = RepeatMode.Reverse
         ), label = "c1"
     )
     val color2 by infiniteTransition.animateColor(
-        initialValue = Color(0xFFFCE4EC), // Light Pink
-        targetValue = Color(0xFFE0F2F1), // Light Teal
+        initialValue = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.3f),
+        targetValue = MaterialTheme.colorScheme.surfaceVariant,
         animationSpec = infiniteRepeatable(
             animation = tween<Color>(3500, easing = LinearEasing),
             repeatMode = RepeatMode.Reverse
         ), label = "c2"
     )
     val color3 by infiniteTransition.animateColor(
-        initialValue = Color(0xFFEDE7F6), // Deep Purple Light
-        targetValue = Color(0xFFE8EAF6), // Indigo Light
+        initialValue = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.3f),
+        targetValue = MaterialTheme.colorScheme.surface,
         animationSpec = infiniteRepeatable(
             animation = tween<Color>(5000, easing = LinearEasing),
             repeatMode = RepeatMode.Reverse
@@ -107,7 +107,7 @@ fun InterestsScreen(
                             "Technology Interests",
                             fontWeight = FontWeight.ExtraBold,
                             style = MaterialTheme.typography.titleLarge,
-                            color = Color.Black,
+                            color = MaterialTheme.colorScheme.onBackground,
                             letterSpacing = 2.sp
                         )
                     },
@@ -132,26 +132,26 @@ fun InterestsScreen(
                     style = MaterialTheme.typography.headlineMedium.copy(
                         fontWeight = FontWeight.Black
                     ),
-                    color = Color.Black,
+                    color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(bottom = 8.dp)
                 )
                 
                 Text(
                     text = "Choose 5 to 10 technologies you are interested in.",
                     style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold),
-                    color = Color.Black.copy(alpha = 0.7f),
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                     modifier = Modifier.padding(bottom = 24.dp)
                 )
 
                 if (errorMessage != null) {
                     Card(
-                        colors = CardDefaults.cardColors(containerColor = Color.Red.copy(alpha = 0.8f)),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
                         modifier = Modifier.padding(bottom = 16.dp),
                         elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
                     ) {
                         Text(
                             text = errorMessage!!,
-                            color = Color.White,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold)
                         )
@@ -163,7 +163,7 @@ fun InterestsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(
-                            Brush.linearGradient(listOf(Color.Cyan, Color.Magenta)),
+                            Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.secondary)),
                             shape = MaterialTheme.shapes.extraLarge
                         )
                         .padding(2.dp)
@@ -171,14 +171,16 @@ fun InterestsScreen(
                     OutlinedTextField(
                         value = customInterest,
                         onValueChange = { customInterest = it },
-                        placeholder = { Text("Add custom technology", color = Color.Gray) },
+                        placeholder = { Text("Add custom technology", color = MaterialTheme.colorScheme.onSurfaceVariant) },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(Color.White, shape = MaterialTheme.shapes.extraLarge),
+                            .background(MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.extraLarge),
                         shape = MaterialTheme.shapes.extraLarge,
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = Color.Transparent,
-                            unfocusedBorderColor = Color.Transparent
+                            unfocusedBorderColor = Color.Transparent,
+                            focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                            unfocusedTextColor = MaterialTheme.colorScheme.onSurface
                         ),
                         trailingIcon = {
                             IconButton(
@@ -198,11 +200,11 @@ fun InterestsScreen(
                                     .padding(end = 4.dp)
                                     .size(40.dp)
                                     .background(
-                                        brush = Brush.linearGradient(listOf(Color(0xFFFF5722), Color(0xFFFFC107))),
+                                        brush = Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.secondary)),
                                         shape = MaterialTheme.shapes.extraLarge
                                     )
                             ) {
-                                Icon(Icons.Default.Add, contentDescription = "Add", tint = Color.White)
+                                Icon(Icons.Default.Add, contentDescription = "Add", tint = MaterialTheme.colorScheme.onPrimary)
                             }
                         },
                         singleLine = true
@@ -257,7 +259,7 @@ fun InterestsScreen(
                             ),
                             border = FilterChipDefaults.filterChipBorder(
                                 borderColor = baseColor,
-                                selectedBorderColor = Color.Black,
+                                selectedBorderColor = MaterialTheme.colorScheme.onSurface,
                                 borderWidth = 2.dp,
                                 selectedBorderWidth = 3.dp,
                                 enabled = true,
@@ -276,7 +278,7 @@ fun InterestsScreen(
                         style = MaterialTheme.typography.titleLarge.copy(
                             fontWeight = FontWeight.Black
                         ),
-                        color = Color.Black,
+                        color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.align(Alignment.Start)
                     )
                     Spacer(modifier = Modifier.height(12.dp))
@@ -308,13 +310,10 @@ fun InterestsScreen(
 
                 val buttonGradient = Brush.horizontalGradient(
                     colors = listOf(
-                        Color(0xFFFF0000),
-                        Color(0xFFFF7F00),
-                        Color(0xFFFFFF00),
-                        Color(0xFF00FF00),
-                        Color(0xFF0000FF),
-                        Color(0xFF4B0082),
-                        Color(0xFF8B00FF)
+                        MaterialTheme.colorScheme.primary,
+                        MaterialTheme.colorScheme.secondary,
+                        MaterialTheme.colorScheme.tertiary,
+                        MaterialTheme.colorScheme.primary
                     )
                 )
 
@@ -351,7 +350,7 @@ fun InterestsScreen(
                             "LAUNCH EXPERIENCE (${selectedInterests.size}/10)",
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Black,
-                            color = Color.White,
+                            color = MaterialTheme.colorScheme.onPrimary,
                             letterSpacing = 2.sp
                         )
                     }

@@ -113,7 +113,8 @@ fun LoginContent(
         Text(
             text = "Welcome Back",
             style = MaterialTheme.typography.headlineLarge,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface
         )
         Text(
             text = "Sign in to continue",
@@ -189,7 +190,10 @@ fun LoginContent(
         Row(
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(text = "Don't have an account?")
+            Text(
+                text = "Don't have an account?",
+                color = MaterialTheme.colorScheme.onSurface
+            )
             TextButton(onClick = onSignUpClick) {
                 Text(text = "Sign Up", fontWeight = FontWeight.Bold)
             }
